@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MULTILIXO — Curva CAUE</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-annotation/3.0.1/chartjs-plugin-annotation.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+    body { background: #f5f5f5; }
+
+    .header {
+      background: #fff;
+      border-bottom: 3px solid #bfdd25;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px;
+    }
+    .brand { font-size: 20px; font-weight: 500; color: #6e3781; letter-spacing: 1px; }
+    .brand span { color: #ee8336; }
+    .subtitle { font-size: 11px; color: #aaa; margin-top: 2px; }
+    .header-right { font-size: 11px; color: #aaa; text-align: right; }
+    .header-right strong { display: block; font-size: 12px; color: #6e3781; font-weight: 500; }
+
+    .body { display: grid; grid-template-columns: 250px 1fr; min-height: calc(100vh - 66px); }
+
+    .sidebar { background: #fff; border-right: 0.5px solid #e0e0e0; padding: 18px 16px; }
+    .stitle {
+      font-size: 11px; font-weight: 500;
+      background: #bfdd25; color: #3a4a00;
+      padding: 6px 10px; border-radius: 5px; margin-bottom: 12px;
+    }
+    .stitle.p { background: #6e3781; color: #fff; margin-top: 14px; }
+    .fgrp { margin-bottom: 9px; }
+    .fgrp label { display: block; font-size: 10px; color: #999; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.3px; }
+    .fgrp input {
+      width: 100%; border: 0.5px solid #ccc; border-radius: 5px;
+      padding: 6px 8px; font-size: 12px; color: #222; background: #fafafa;
+    }
+    .fgrp input:focus { outline: none; border-color: #bfdd25; }
+
+    .content { padding: 16px; }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .kpi { background: #fff; border-radius: 8px; border: 0.5px solid #e0e0e0; padding: 11px 13px; border-top: 3px solid #bfdd25; }
+    .kpi.o { border-top-color: #ee8336; }
+    .kpi.p { border-top-color: #6e3781; }
+    .kpi.g { border-top-color: #4A8C1C; }
+    .kpi-lbl { font-size: 10px; color: #999; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.3px; }
+    .kpi-val { font-size: 17px; font-weight: 500; color: #222; }
+    .kpi-val.o { color: #ee8336; }
+    .kpi-val.p { color: #6e3781; }
+    .kpi-val.g { color: #4A8C1C; }
+
+    .chart-card { background: #fff; border-radius: 8px; border: 0.5px solid #e0e0e0; padding: 16px; }
+    .ctitle { font-size: 15px; font-weight: 500; color: #6e3781; margin-bottom: 3px; }
+    .cdesc { font-size: 11px; color: #bbb; margin-bottom: 14px; }
+    .badge {
+      display: inline-block; background: #f0f9c0; color: #5a7200;
+      font-size: 11px; font-weight: 500; padding: 2px 10px;
+      border-radius: 10px; margin-left: 8px; border: 0.5px solid #bfdd25;
+    }
+
+    .legend-row { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 14px; align-items: center; }
+    .leg { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #555; }
+    .leg-line { width: 28px; height: 3px; border-radius: 2px; }
+    .leg-dashed { width: 28px; border-top: 3px dashed; }
+    .leg-dotted { width: 28px; border-top: 3px dotted; }
+    .leg-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+    .leg-vert { width: 0; height: 18px; border-left: 2px dashed #888; }
+
+    @media (max-width: 700px) {
+      .body { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <div class="brand">MULTILIXO <span>|</span> Custo de Manutenção</div>
+      <div class="subtitle">Curva CAUE — Ponto ótimo no cruzamento das curvas</div>
+    </div>
+    <div class="header-right">
+      <strong>Análise de Substituição</strong>
+      <span id="data-hoje"></span>
+    </div>
+  </div>
+
+  <div class="body">
+    <div class="sidebar">
+      <div class="stitle">Parâmetros de Aquisição</div>
+      <div class="fgrp"><label>Equipamento</label><input type="text" id="equip" value="CAT D6T"></div>
+      <div class="fgrp"><label>Custo de aquisição (R$)</label><input type="number" id="P" value="2000000"></div>
+      <div class="fgrp"><label>Valor residual (R$)</label><input type="number" id="VR" value="100000"></div>
+      <div class="fgrp"><label>Taxa de juros a.a. (%)</label><input type="number" id="taxa" value="17" step="0.5"></div>
+      <div class="fgrp"><label>Vida máxima analisada (anos)</label><input type="number" id="nmax" value="12" min="2" max="20"></div>
+      <div class="fgrp"><label>Horas por ano</label><input type="number" id="hpa" value="4000"></div>
+
+      <div class="stitle p">Custos Operacionais</div>
+      <div class="fgrp"><label>Preço do diesel (R$/L)</label><input type="number" id="diesel" value="6" step="0.1"></div>
+      <div class="fgrp"><label>Consumo (L/h)</label><input type="number" id="consumo" value="23.7" step="0.1"></div>
+      <div class="fgrp"><label>Manutenção ano 1 (R$)</label><input type="number" id="man1" value="180000"></div>
+      <div class="fgrp"><label>Crescimento manutenção/ano (%)</label><input type="number" id="mang" value="25" step="1"></div>
+    </div>
+
+    <div class="content">
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="kpi-lbl">Equipamento</div>
+          <div class="kpi-val" id="k-equip" style="font-size:13px;color:#222">CAT D6T</div>
+        </div>
+        <div class="kpi o">
+          <div class="kpi-lbl">Vida econômica ótima</div>
+          <div class="kpi-val o" id="k-vida">—</div>
+        </div>
+        <div class="kpi p">
+          <div class="kpi-lbl">CAUE mínimo (R$/ano)</div>
+          <div class="kpi-val p" id="k-caue">—</div>
+        </div>
+        <div class="kpi g">
+          <div class="kpi-lbl">Custo/hora no ótimo</div>
+          <div class="kpi-val g" id="k-hora">—</div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="ctitle">
+          Curva CAUE — vida econômica ótima
+          <span class="badge" id="k-badge">—</span>
+        </div>
+        <div class="cdesc">
+          O ponto ótimo é onde as curvas de Custo de Capital e Custos Operacionais se cruzam — exatamente onde o CAUE total atinge seu mínimo.
+        </div>
+
+        <div class="legend-row">
+          <span class="leg"><span class="leg-line" style="background:#bfdd25"></span>CAUE total</span>
+          <span class="leg"><span class="leg-dashed" style="border-color:#6e3781"></span>Custos operacionais</span>
+          <span class="leg"><span class="leg-dotted" style="border-color:#ee8336"></span>Custo de capital</span>
+          <span class="leg"><span class="leg-dot" style="background:#bfdd25;outline:2px solid #6e3781;outline-offset:1px"></span>Ponto ótimo</span>
+          <span class="leg"><span class="leg-vert"></span>Vida econômica</span>
+        </div>
+
+        <div style="position:relative;width:100%;height:420px">
+          <canvas id="cauChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Data de hoje
+    document.getElementById('data-hoje').textContent =
+      new Date().toLocaleDateString('pt-BR');
+
+    let chart;
+    function brl(v) { return 'R$ ' + Math.round(v).toLocaleString('pt-BR'); }
+
+    function calcular() {
+      const P      = parseFloat(document.getElementById('P').value) || 0;
+      const VR     = parseFloat(document.getElementById('VR').value) || 0;
+      const i      = parseFloat(document.getElementById('taxa').value) / 100 || 0;
+      const nMax   = parseInt(document.getElementById('nmax').value) || 12;
+      const hpa    = parseFloat(document.getElementById('hpa').value) || 1;
+      const diesel = parseFloat(document.getElementById('diesel').value) || 0;
+      const cons   = parseFloat(document.getElementById('consumo').value) || 0;
+      const man1   = parseFloat(document.getElementById('man1').value) || 0;
+      const manG   = parseFloat(document.getElementById('mang').value) / 100 || 0;
+      const equip  = document.getElementById('equip').value || 'Equipamento';
+
+      const combAnual = diesel * cons * hpa;
+      const labels = [], capArr = [], opArr = [], caueArr = [];
+
+      for (let n = 1; n <= nMax; n++) {
+        labels.push(n);
+        const vrN = VR * Math.pow((nMax - n) / nMax, 0.8);
+        const crf = i > 0 ? (i * Math.pow(1+i,n)) / (Math.pow(1+i,n) - 1) : 1/n;
+        const capAnual = (P - vrN) * crf + vrN * i;
+
+        let vpMan = 0;
+        for (let k = 1; k <= n; k++) {
+          vpMan += (man1 * Math.pow(1+manG, k-1)) / Math.pow(1+i, k);
+        }
+        const opAnual = combAnual + vpMan * crf;
+        const caue = capAnual + opAnual;
+
+        capArr.push(Math.round(capAnual));
+        opArr.push(Math.round(opAnual));
+        caueArr.push(Math.round(caue));
+      }
+
+      const minCAUE   = Math.min(...caueArr);
+      const minIdx    = caueArr.indexOf(minCAUE);
+      const vidaOtima = minIdx + 1;
+
+      document.getElementById('k-equip').textContent = equip;
+      document.getElementById('k-vida').textContent  = vidaOtima + (vidaOtima === 1 ? ' ano' : ' anos');
+      document.getElementById('k-caue').textContent  = brl(minCAUE);
+      document.getElementById('k-hora').textContent  = brl(minCAUE / hpa) + '/h';
+      document.getElementById('k-badge').textContent = 'ótimo: ' + vidaOtima + (vidaOtima === 1 ? ' ano' : ' anos');
+
+      const ptRCAUE = caueArr.map((_, idx) => idx === minIdx ? 11 : 3);
+      const ptBCAUE = caueArr.map((_, idx) => idx === minIdx ? '#6e3781' : '#bfdd25');
+      const ptWCAUE = caueArr.map((_, idx) => idx === minIdx ? 3 : 1);
+      const ptROp   = opArr.map((_, idx)   => idx === minIdx ? 9 : 2);
+      const ptBOp   = opArr.map((_, idx)   => idx === minIdx ? '#fff' : '#6e3781');
+      const ptWOp   = opArr.map((_, idx)   => idx === minIdx ? 2 : 1);
+      const ptRCap  = capArr.map((_, idx)  => idx === minIdx ? 9 : 2);
+      const ptBCap  = capArr.map((_, idx)  => idx === minIdx ? '#fff' : '#ee8336');
+      const ptWCap  = capArr.map((_, idx)  => idx === minIdx ? 2 : 1);
+
+      if (chart) chart.destroy();
+
+      chart = new Chart(document.getElementById('cauChart'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'CAUE total',
+              data: caueArr,
+              borderColor: '#bfdd25',
+              borderWidth: 3,
+              tension: 0.45,
+              pointRadius: ptRCAUE,
+              pointBackgroundColor: '#bfdd25',
+              pointBorderColor: ptBCAUE,
+              pointBorderWidth: ptWCAUE,
+              fill: false,
+              order: 1,
+            },
+            {
+              label: 'Custos operacionais',
+              data: opArr,
+              borderColor: '#6e3781',
+              borderDash: [8, 4],
+              borderWidth: 2.5,
+              tension: 0.45,
+              pointRadius: ptROp,
+              pointBackgroundColor: '#6e3781',
+              pointBorderColor: ptBOp,
+              pointBorderWidth: ptWOp,
+              fill: false,
+              order: 2,
+            },
+            {
+              label: 'Custo de capital',
+              data: capArr,
+              borderColor: '#ee8336',
+              borderDash: [3, 4],
+              borderWidth: 2.5,
+              tension: 0.45,
+              pointRadius: ptRCap,
+              pointBackgroundColor: '#ee8336',
+              pointBorderColor: ptBCap,
+              pointBorderWidth: ptWCap,
+              fill: false,
+              order: 3,
+            },
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#fff',
+              borderColor: '#ddd',
+              borderWidth: 0.5,
+              titleColor: '#6e3781',
+              titleFont: { size: 12, weight: '500' },
+              bodyColor: '#444',
+              bodyFont: { size: 12 },
+              padding: 10,
+              callbacks: {
+                title: items => 'Ano ' + items[0].label,
+                label: ctx => '  ' + ctx.dataset.label + ': R$ ' + ctx.parsed.y.toLocaleString('pt-BR'),
+              }
+            },
+            annotation: {
+              annotations: {
+                verticalLine: {
+                  type: 'line',
+                  xMin: minIdx,
+                  xMax: minIdx,
+                  borderColor: 'rgba(80,80,80,0.5)',
+                  borderWidth: 2,
+                  borderDash: [6, 4],
+                  label: {
+                    display: true,
+                    content: 'Vida econômica ótima — Ano ' + vidaOtima,
+                    position: 'start',
+                    backgroundColor: 'rgba(110,55,129,0.92)',
+                    color: '#fff',
+                    font: { size: 11, weight: '500' },
+                    padding: { x: 8, y: 5 },
+                    borderRadius: 5,
+                    yAdjust: 10,
+                  }
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: 'category',
+              title: { display: true, text: 'Tempo (anos)', color: '#aaa', font: { size: 12 } },
+              grid: { color: 'rgba(0,0,0,0.05)' },
+              ticks: {
+                color: '#aaa',
+                font: { size: 11 },
+                autoSkip: false,
+                maxRotation: 0,
+                callback: (val, idx) => 'Ano ' + labels[idx]
+              }
+            },
+            y: {
+              title: { display: true, text: 'Custo anual (R$)', color: '#aaa', font: { size: 12 } },
+              grid: { color: 'rgba(0,0,0,0.05)' },
+              ticks: {
+                color: '#aaa',
+                font: { size: 11 },
+                callback: v => 'R$ ' + (v / 1000).toFixed(0) + 'k'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    document.querySelectorAll('input').forEach(el => el.addEventListener('input', calcular));
+    calcular();
+  </script>
+</body>
+</html>
